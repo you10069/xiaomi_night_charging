@@ -49,12 +49,20 @@ while true; do
         # While still charging, toggle between 0 (off) and 1 (on), every 60 seconds
         if [ "$STATUS" = "Charging" ]; then
             TOGGLE_TIMER=$((TOGGLE_TIMER + 1))
+
             if [ "$TOGGLE_TIMER" -ge 60 ]; then
-                echo 0 > "$NIGHT_CHARGING"
-                sleep 1
-                echo 1 > "$NIGHT_CHARGING"
+
+                NIGHT_STATE=$(cat "$NIGHT_CHARGING" 2>/dev/null)
+
+                if [ "$NIGHT_STATE" != "1" ]; then
+                    echo 0 > "$NIGHT_CHARGING"
+                    sleep 1
+                    echo 1 > "$NIGHT_CHARGING"
+                fi
+
                 TOGGLE_TIMER=0
             fi
+
         else
             TOGGLE_TIMER=0
         fi
