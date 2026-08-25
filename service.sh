@@ -120,15 +120,21 @@ while true; do
             LAST_STATUS="$STATUS"
         fi
 
-        # While still charging, toggle between 0 (off) and 1 (on), every 60 seconds
+        # While still charging, check night_charging state every 60 seconds.
+        # Recover only if the state is not active.
         if [ "$STATUS" = "Charging" ]; then
             TOGGLE_TIMER=$((TOGGLE_TIMER + 1))
             if [ "$TOGGLE_TIMER" -ge 60 ]; then
-                write_night_charging 0
-                log "night_charging refresh disable requested"
-                sleep 1
-                write_night_charging 1
-                log "night_charging refresh enable requested"
+                NIGHT_STATE=$(cat "$NIGHT_CHARGING" 2>/dev/null)
+
+                if [ "$NIGHT_STATE" != "1" ]; then
+                    log "night_charging state abnormal: $NIGHT_STATE"
+                    log "night_charging recovery triggered"
+                    write_night_charging 0
+                    sleep 1
+                    write_night_charging 1
+                fi
+
                 TOGGLE_TIMER=0
             fi
         else
