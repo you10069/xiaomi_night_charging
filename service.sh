@@ -35,7 +35,6 @@ for NODE in \
     if [ -e "$NODE" ]; then
         BAT_STATUS="$NODE"
         break
-    else
     fi
 done
 
