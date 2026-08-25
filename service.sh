@@ -48,18 +48,6 @@ while [ ! -e "$NIGHT_CHARGING" ]; do
     sleep 5
 done
 
-# Check node permission only for logging, do not stop execution.
-if [ -w "$NIGHT_CHARGING" ]; then
-    log "night_charging node writable"
-else
-    log "night_charging node not writable"
-fi
-
-# Verify battery status node exists before entering the loop.
-if [ ! -e "$BAT_STATUS" ]; then
-else
-fi
-
 
 # Allow battery driver initialization to finish.
 sleep 10
