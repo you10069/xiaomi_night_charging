@@ -1,18 +1,88 @@
 #!/system/bin/sh
 
 # Xiaomi Battery Protection Pseudo-Backport
+# Xiaomi Night Charging
+
+# Logging
+MODDIR=${0%/*}
+LOGDIR="$MODDIR/logs"
+LOGFILE="$LOGDIR/night_charging.log"
+
+mkdir -p "$LOGDIR"
+
+log()
+{
+    echo "$(date '+%Y-%m-%d %H:%M:%S') $1" >> "$LOGFILE"
+
+    # Keep log size under control (1MB max)
+    if [ -f "$LOGFILE" ] && [ "$(wc -c < "$LOGFILE")" -gt 1048576 ]; then
+        tail -n 200 "$LOGFILE" > "$LOGFILE.tmp"
+        mv "$LOGFILE.tmp" "$LOGFILE"
+    fi
+}
+
+log "Xiaomi Night Charging service starting"
 
 # Defines system nodes for easy reference.
 NIGHT_CHARGING="/sys/class/qcom-battery/night_charging"
-BAT_STATUS="/sys/class/power_supply/battery/status"
+BAT_STATUS=""
+
+# Auto detect battery status node
+log "detecting battery status node"
+for NODE in \
+    "/sys/class/power_supply/battery/status" \
+    "/sys/class/power_supply/bms/status" \
+    "/sys/class/power_supply/main/status"; do
+    log "checking battery status node: $NODE"
+    if [ -e "$NODE" ]; then
+        BAT_STATUS="$NODE"
+        log "battery status node found: $BAT_STATUS"
+        break
+    else
+        log "battery status node not found: $NODE"
+    fi
+done
+
 
 # Looks for the "night_charging" ($NIGHT_CHARGING) file. The script runs continuously until the file is found.  
 # If the file ($NIGHT_CHARGING) is not found, the script pauses for 5 seconds before searching again.  
 # After it is found ($NIGHT_CHARGING), the script pauses for 10 seconds before continuing to the next step.  
-until [ -f "$NIGHT_CHARGING" ]; do
+# Wait for night_charging node like original implementation.
+while [ ! -e "$NIGHT_CHARGING" ]; do
+    log "waiting for night_charging node"
     sleep 5
 done
+
+# Check node permission only for logging, do not stop execution.
+if [ -w "$NIGHT_CHARGING" ]; then
+    log "night_charging node writable"
+else
+    log "night_charging node not writable"
+fi
+
+# Verify battery status node exists before entering the loop.
+if [ ! -e "$BAT_STATUS" ]; then
+    log "battery status node not found"
+else
+    log "battery status node found: $BAT_STATUS"
+fi
+
+log "device check passed, battery node: $BAT_STATUS"
+
+# Allow battery driver initialization to finish.
 sleep 10
+
+# Write helper with result checking
+write_night_charging()
+{
+    VALUE="$1"
+    echo "$VALUE" > "$NIGHT_CHARGING"
+    if [ $? -eq 0 ]; then
+        log "night_charging set to $VALUE"
+    else
+        log "night_charging write failed: $VALUE"
+    fi
+}
 
 # Flags. Basically like a seal. Later in the script, this will be triggered.
 
@@ -36,13 +106,17 @@ while true; do
         # Detect state changes
         if [ "$STATUS" != "$LAST_STATUS" ]; then
             if [ "$STATUS" = "Charging" ]; then
-                echo 0 > "$NIGHT_CHARGING"
+                write_night_charging 0
+                log "night_charging disable requested"
                 sleep 1
-                echo 1 > "$NIGHT_CHARGING"
+                write_night_charging 1
+                log "night_charging enable requested"
                 TOGGLE_TIMER=0
             else
-                echo 0 > "$NIGHT_CHARGING"
+                write_night_charging 0
+                log "night_charging disabled (not charging)"
             fi
+            log "battery status changed: $LAST_STATUS -> $STATUS"
             LAST_STATUS="$STATUS"
         fi
 
@@ -50,9 +124,11 @@ while true; do
         if [ "$STATUS" = "Charging" ]; then
             TOGGLE_TIMER=$((TOGGLE_TIMER + 1))
             if [ "$TOGGLE_TIMER" -ge 60 ]; then
-                echo 0 > "$NIGHT_CHARGING"
+                write_night_charging 0
+                log "night_charging refresh disable requested"
                 sleep 1
-                echo 1 > "$NIGHT_CHARGING"
+                write_night_charging 1
+                log "night_charging refresh enable requested"
                 TOGGLE_TIMER=0
             fi
         else
