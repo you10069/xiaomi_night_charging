@@ -28,18 +28,14 @@ NIGHT_CHARGING="/sys/class/qcom-battery/night_charging"
 BAT_STATUS=""
 
 # Auto detect battery status node
-log "detecting battery status node"
 for NODE in \
     "/sys/class/power_supply/battery/status" \
     "/sys/class/power_supply/bms/status" \
     "/sys/class/power_supply/main/status"; do
-    log "checking battery status node: $NODE"
     if [ -e "$NODE" ]; then
         BAT_STATUS="$NODE"
-        log "battery status node found: $BAT_STATUS"
         break
     else
-        log "battery status node not found: $NODE"
     fi
 done
 
@@ -49,7 +45,6 @@ done
 # After it is found ($NIGHT_CHARGING), the script pauses for 10 seconds before continuing to the next step.  
 # Wait for night_charging node like original implementation.
 while [ ! -e "$NIGHT_CHARGING" ]; do
-    log "waiting for night_charging node"
     sleep 5
 done
 
@@ -62,12 +57,9 @@ fi
 
 # Verify battery status node exists before entering the loop.
 if [ ! -e "$BAT_STATUS" ]; then
-    log "battery status node not found"
 else
-    log "battery status node found: $BAT_STATUS"
 fi
 
-log "device check passed, battery node: $BAT_STATUS"
 
 # Allow battery driver initialization to finish.
 sleep 10
