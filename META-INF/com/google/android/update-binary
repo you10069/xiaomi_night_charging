@@ -19,6 +19,37 @@ ui_print() {
   fi
 }
 
+
+# Device compatibility check
+check_device_support() {
+  ui_print " "
+  ui_print "*******************************"
+  ui_print " Xiaomi Night Charging"
+  ui_print " Device Check"
+  ui_print "*******************************"
+
+  SOC=$(getprop ro.hardware 2>/dev/null)
+  if echo "$SOC" | grep -qi "qcom"; then
+    ui_print "✓ Qualcomm platform detected ($SOC)"
+  else
+    ui_print "! Qualcomm platform not confirmed ($SOC)"
+  fi
+
+  if [ -e "/sys/class/qcom-battery/night_charging" ]; then
+    ui_print "✓ night_charging node found"
+  else
+    ui_print "! night_charging node not found"
+  fi
+
+  if [ -e "/sys/class/power_supply/battery/status" ]; then
+    ui_print "✓ battery status node found"
+  else
+    ui_print "! battery status node not found"
+  fi
+
+  ui_print " "
+}
+
 grep_prop() {
   REGEX="s/^$1=//p"
   shift
@@ -233,6 +264,8 @@ else
   ui_print "***********************************"
   ui_print " "
 fi
+
+check_device_support
 
 request_size_check "$ZIP"
 
